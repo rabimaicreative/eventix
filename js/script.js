@@ -152,8 +152,9 @@ if (window.location.href.includes("ticket.html")) {
 // SCAN QR PAGE (ANTI DOUBLE)
 // =======================
 if (window.location.pathname.includes("scan.html")) {
-  window.addEventListener("load", () => {
+  window.addEventListener("load", async () => {
     const resultEl = document.getElementById("result");
+    const html5QrCode = new Html5Qrcode("reader");
 
     function onScanSuccess(decodedText) {
       try {
@@ -179,19 +180,21 @@ if (window.location.pathname.includes("scan.html")) {
       }
     }
 
-    const html5QrCode = new Html5Qrcode("reader");
+    try {
+      const devices = await Html5Qrcode.getCameras();
 
-    Html5Qrcode.getCameras()
-      .then(() => {
-        html5QrCode.start(
-          { facingMode: "environment" },
+      if (devices && devices.length) {
+        await html5QrCode.start(
+          devices[0].id,
           { fps: 10, qrbox: 250 },
           onScanSuccess,
         );
-      })
-      .catch((err) => {
-        resultEl.innerText = "❌ Kamera tidak diizinkan";
-        console.error(err);
-      });
+      } else {
+        resultEl.innerText = "❌ Kamera tidak ditemukan";
+      }
+    } catch (err) {
+      console.error(err);
+      resultEl.innerText = "❌ Tidak bisa akses kamera";
+    }
   });
 }
