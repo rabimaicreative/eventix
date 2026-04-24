@@ -132,24 +132,19 @@ if (window.location.href.includes("ticket.html")) {
 
     const ticketId = data.id || "EVT-" + Math.floor(Math.random() * 100000);
 
-    const qrData = JSON.stringify({
-      id: ticketId,
-      event: data.title,
-      name: data.name,
-      qty: data.qty,
-    });
+    const qrData = ticketId;
 
     setTimeout(() => {
       new QRCode(qrElement, {
         text: qrData,
-        width: 200,
-        height: 200,
+        width: 280,
+        height: 280,
       });
     }, 150);
   });
 }
 // =======================
-// SCAN QR PAGE (ANTI DOUBLE)
+// SCAN QR PAGE (FINAL)
 // =======================
 if (window.location.pathname.includes("scan.html")) {
   window.addEventListener("load", async () => {
@@ -157,44 +152,71 @@ if (window.location.pathname.includes("scan.html")) {
     const html5QrCode = new Html5Qrcode("reader");
 
     function onScanSuccess(decodedText) {
+      console.log("HASIL SCAN:", decodedText);
+
+      let ticketId = "";
+      let name = "";
+
+      // =======================
+      // SUPPORT JSON & STRING
+      // =======================
       try {
         const data = JSON.parse(decodedText);
+        ticketId = data.id;
+        name = data.name || "";
+      } catch {
+        ticketId = decodedText; // kalau bukan JSON
+      }
 
-        const scanned =
-          JSON.parse(localStorage.getItem("scannedTickets")) || [];
-
-        if (scanned.includes(data.id)) {
-          resultEl.innerText = "❌ SUDAH DIGUNAKAN";
-          resultEl.style.color = "red";
-          return;
-        }
-
-        resultEl.innerText = "✅ VALID - " + data.name;
-        resultEl.style.color = "lime";
-
-        scanned.push(data.id);
-        localStorage.setItem("scannedTickets", JSON.stringify(scanned));
-      } catch (e) {
+      if (!ticketId) {
         resultEl.innerText = "❌ QR TIDAK VALID";
         resultEl.style.color = "red";
+        return;
       }
+
+      // =======================
+      // ANTI DOUBLE SCAN
+      // =======================
+      const scanned = JSON.parse(localStorage.getItem("scannedTickets")) || [];
+
+      if (scanned.includes(ticketId)) {
+        resultEl.innerText = "❌ SUDAH DIGUNAKAN";
+        resultEl.style.color = "red";
+        return;
+      }
+
+      // =======================
+      // VALID
+      // =======================
+      resultEl.innerText = "✅ VALID - " + (name || ticketId);
+      resultEl.style.color = "lime";
+
+      scanned.push(ticketId);
+      localStorage.setItem("scannedTickets", JSON.stringify(scanned));
+    }
+
+    function onScanError(err) {
+      // optional (biar gak spam console)
     }
 
     try {
-      const devices = await Html5Qrcode.getCameras();
-
-      if (devices && devices.length) {
-        await html5QrCode.start(
-          devices[0].id,
-          { fps: 10, qrbox: 250 },
-          onScanSuccess,
-        );
-      } else {
-        resultEl.innerText = "❌ Kamera tidak ditemukan";
-      }
+      // =======================
+      // START CAMERA (BELAKANG)
+      // =======================
+      await html5QrCode.start(
+        { facingMode: "environment" }, // kamera belakang
+        {
+          fps: 20,
+          qrbox: { width: 300, height: 300 },
+          aspectRatio: 1.0,
+        },
+        onScanSuccess,
+        onScanError,
+      );
     } catch (err) {
       console.error(err);
       resultEl.innerText = "❌ Tidak bisa akses kamera";
+      resultEl.style.color = "red";
     }
   });
 }
